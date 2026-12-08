@@ -1,0 +1,1034 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GeoClima Pro - IUTA</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            transition: background 1s ease-in-out;
+        }
+
+        /* Estilos institucionales IUTA (Azul y Blanco) para el Menú */
+        .iuta-menu-bg {
+            background: linear-gradient(135deg, #0a192f 0%, #1e3a8a 50%, #1d4ed8 100%);
+        }
+
+        /* Estilos de fondos animados según el clima */
+        .weather-bg-sunny {
+            background: linear-gradient(135deg, #fceeb5 0%, #ee9ca7 50%, #ffdde1 100%);
+            background-size: 200% 200%;
+            animation: gradientMove 15s ease infinite;
+        }
+        .weather-bg-clear-night {
+            background: linear-gradient(135deg, #0f2027 0%, #203a43 50%, #2c5364 100%);
+        }
+        .weather-bg-cloudy {
+            background: linear-gradient(135deg, #bdc3c7 0%, #2c3e50 100%);
+        }
+        .weather-bg-rainy {
+            background: linear-gradient(135deg, #3a6073 0%, #3a7bd5 100%);
+        }
+        .weather-bg-thunderstorm {
+            background: linear-gradient(135deg, #1f1c2c 0%, #928dab 100%);
+        }
+        .weather-bg-snowy {
+            background: linear-gradient(135deg, #e6dada 0%, #274046 100%);
+        }
+        .weather-bg-mist {
+            background: linear-gradient(135deg, #606c88 0%, #3f4c6b 100%);
+        }
+
+        @keyframes gradientMove {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        #weather-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.25);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.15);
+        }
+
+        .glass-card {
+            background: rgba(255, 255, 255, 0.18);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+    </style>
+</head>
+<body class="iuta-menu-bg min-h-screen text-slate-800 flex flex-col justify-between relative overflow-x-hidden transition-colors duration-700">
+
+    <!-- Canvas para efectos climáticos dinámicos -->
+    <canvas id="weather-canvas"></canvas>
+    <div id="flash-overlay" class="fixed inset-0 pointer-events-none z-0"></div>
+
+    <!-- PANTALLA 1: MENÚ PRINCIPAL INSTITUCIONAL IUTA -->
+    <div id="menu-screen" class="relative z-10 flex flex-col items-center justify-center min-h-screen p-4 sm:p-6">
+        <div class="max-w-md w-full glass-panel bg-white/10 rounded-3xl p-8 text-center space-y-6 shadow-2xl border border-white/30">
+            
+            <!-- Logo IUTA en el Centro Superior -->
+            <div class="flex justify-center">
+                <div class="p-3 bg-white rounded-2xl shadow-lg border border-white/45 transform hover:scale-105 transition duration-300">
+                    <img src="https://placehold.co/128x128/ffffff/000080?text=IUTA" onerror="this.src='https://placehold.co/128x128/000080/ffffff?text=IUTA'" alt="Logo IUTA" class="w-32 h-32 object-contain rounded-xl">
+                </div>
+            </div>
+
+            <div class="space-y-2">
+                <h1 class="text-2xl sm:text-3xl font-bold text-white tracking-tight drop-shadow-md">GeoClima Pro</h1>
+                <p class="text-sm font-medium text-sky-200">Instituto Universitario de Tecnología de Administración Industrial</p>
+                <p class="text-xs text-white/70">Sistema de Monitoreo Meteorológico en Tiempo Real</p>
+            </div>
+
+            <!-- Botones de Continuar y Salir -->
+            <div class="space-y-3 pt-2">
+                <button id="btn-continue" class="w-full py-3.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl shadow-lg transition duration-200 flex items-center justify-center gap-2 text-base">
+                    <i data-lucide="play-circle" class="w-5 h-5"></i>
+                    <span>Continuar al Sistema</span>
+                </button>
+                <button id="btn-exit" class="w-full py-3.5 bg-white/10 hover:bg-white/20 text-white/90 font-semibold rounded-xl border border-white/20 transition duration-200 flex items-center justify-center gap-2 text-base">
+                    <i data-lucide="log-out" class="w-5 h-5"></i>
+                    <span>Salir del Programa</span>
+                </button>
+            </div>
+
+            <div class="text-xs text-white/50 pt-2 border-t border-white/10">
+                Desarrollado para proyectos universitarios - IUTA 2026
+            </div>
+        </div>
+    </div>
+
+    <!-- PANTALLA 2: APLICACIÓN DEL CLIMA PRINCIPAL -->
+    <div id="app-screen" class="hidden relative z-10 flex flex-col min-h-screen">
+        <!-- Encabezado / Navbar -->
+        <header class="p-4 md:p-6 flex justify-between items-center max-w-6xl w-full mx-auto">
+            <div class="flex items-center gap-3">
+                <button id="btn-back-menu" class="p-2.5 glass-panel rounded-xl text-white hover:bg-white/30 transition duration-200 flex items-center gap-2 text-sm font-medium" title="Volver al Menú Principal">
+                    <i data-lucide="home" class="w-5 h-5"></i>
+                    <span class="hidden sm:inline">Menú IUTA</span>
+                </button>
+                <div class="flex items-center gap-2">
+                    <div class="p-2 glass-panel rounded-xl text-amber-300">
+                        <i data-lucide="cloud-sun" class="w-6 h-6 text-white"></i>
+                    </div>
+                    <h1 class="text-lg md:text-xl font-bold text-white tracking-tight drop-shadow-md">GeoClima Pro</h1>
+                </div>
+            </div>
+            
+            <div class="flex items-center gap-2">
+                <button id="btn-unit-toggle" class="px-3.5 py-2.5 glass-panel rounded-xl text-white hover:bg-white/30 transition duration-200 flex items-center gap-1.5 text-sm font-bold">
+                    <span id="unit-label">°C</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- Contenido Principal del Clima -->
+        <main class="flex-grow max-w-6xl w-full mx-auto p-4 md:p-6 space-y-6">
+            
+            <section class="glass-panel rounded-2xl p-4 sm:p-5 shadow-lg">
+                <form id="search-form" class="flex flex-col sm:flex-row gap-3">
+                    <div class="relative flex-grow">
+                        <i data-lucide="search" class="absolute left-4 top-1/2 transform -translate-y-1/2 text-white/70 w-5 h-5"></i>
+                        <input type="text" id="city-input" placeholder="Ingresa una ciudad (ej. Maracay, Caracas, Madrid)..." 
+                               class="w-full pl-12 pr-4 py-3.5 bg-white/20 text-white placeholder-white/70 rounded-xl outline-none focus:ring-2 focus:ring-white/50 border border-white/20 transition text-base font-medium">
+                    </div>
+                    <div class="flex gap-2">
+                        <button type="submit" class="flex-1 sm:flex-initial px-6 py-3.5 bg-white text-slate-900 hover:bg-opacity-90 rounded-xl font-semibold shadow-md transition duration-200 flex items-center justify-center gap-2">
+                            <span>Buscar</span>
+                        </button>
+                        <button type="button" id="btn-geolocation" title="Usar mi ubicación actual" class="px-4 py-3.5 glass-panel text-white hover:bg-white/30 rounded-xl transition duration-200 flex items-center justify-center">
+                            <i data-lucide="map-pin" class="w-5 h-5"></i>
+                        </button>
+                    </div>
+                </form>
+
+                <div class="mt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-white/80">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="font-semibold text-white">Sedes / Eje Central:</span>
+                        <button class="quick-city px-2.5 py-1 glass-card rounded-lg hover:bg-white/40 transition font-medium">Maracay</button>
+                        <button class="quick-city px-2.5 py-1 glass-card rounded-lg hover:bg-white/40 transition font-medium">Caracas</button>
+                        <button class="quick-city px-2.5 py-1 glass-card rounded-lg hover:bg-white/40 transition font-medium">Valencia</button>
+                        <button class="quick-city px-2.5 py-1 glass-card rounded-lg hover:bg-white/40 transition font-medium">La Victoria</button>
+                    </div>
+                    
+                    <div id="recent-search-container" class="hidden flex flex-wrap items-center gap-1.5">
+                        <span class="font-semibold text-white/90">Recientes:</span>
+                        <div id="recent-chips" class="flex flex-wrap gap-1.5"></div>
+                    </div>
+                </div>
+            </section>
+
+            <div id="loader" class="hidden flex-col items-center justify-center py-16 space-y-4">
+                <div class="w-12 h-12 border-4 border-white/30 border-t-white rounded-full animate-spin"></div>
+                <p class="text-white font-medium drop-shadow">Consultando Open-Meteo API...</p>
+            </div>
+
+            <div id="error-box" class="hidden glass-panel border-red-400/50 text-white p-4 rounded-xl flex items-center gap-3">
+                <i data-lucide="alert-circle" class="w-6 h-6 text-red-300 flex-shrink-0"></i>
+                <p id="error-message" class="text-sm font-medium"></p>
+            </div>
+
+            <!-- Panel de Alertas Meteorológicas Dinámicas -->
+            <div id="alert-banner" class="hidden glass-panel rounded-2xl p-4 border-l-4 text-white flex items-center gap-3 shadow-md">
+                <div id="alert-icon-wrapper" class="p-2 rounded-xl bg-white/10">
+                    <i data-lucide="bell" id="alert-icon" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <h4 id="alert-title" class="font-bold text-sm tracking-wide">Aviso Meteorológico</h4>
+                    <p id="alert-msg" class="text-xs text-white/90 mt-0.5"></p>
+                </div>
+            </div>
+
+            <div id="weather-content" class="space-y-6">
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    
+                    <div class="lg:col-span-2 glass-panel rounded-3xl p-6 sm:p-8 text-white relative overflow-hidden flex flex-col justify-between min-h-[320px]">
+                        
+                        <div class="flex justify-between items-start">
+                            <div>
+                                <div class="flex items-center gap-2">
+                                    <h2 id="city-name" class="text-3xl sm:text-4xl font-bold tracking-wide drop-shadow-md">cargando...</h2>
+                                    <span id="country-code" class="text-xs px-2 py-1 bg-white/20 rounded-md font-semibold">--</span>
+                                </div>
+                                <p id="current-date" class="text-sm text-white/80 mt-1">Lunes, 12 de Octubre</p>
+                            </div>
+                            <div class="text-right">
+                                <span id="source-badge" class="text-xs px-3 py-1 glass-card rounded-full font-medium text-white/90">
+                                    Open-Meteo Engine
+                                </span>
+                                <p id="last-updated-time" class="text-[10px] text-white/60 mt-1">Actualizado: --:--</p>
+                            </div>
+                        </div>
+
+                        <div class="my-6 flex flex-col sm:flex-row items-center justify-between gap-4">
+                            <div class="flex items-center">
+                                <span id="current-temp" class="text-7xl sm:text-8xl font-extrabold tracking-tighter drop-shadow-lg">--</span>
+                                <span id="temp-unit-symbol" class="text-3xl font-light self-start mt-2">°C</span>
+                            </div>
+                            
+                            <div class="flex flex-col items-center sm:items-end text-center sm:text-right">
+                                <div id="weather-icon-container" class="w-20 h-20 flex items-center justify-center">
+                                    <i data-lucide="sun" class="w-16 h-16 text-yellow-300 animate-pulse"></i>
+                                </div>
+                                <p id="weather-description" class="text-xl font-semibold capitalize mt-1 drop-shadow">Soleado</p>
+                                <p id="feels-like" class="text-sm text-white/80">Sensación térmica: --°</p>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-4 border-t border-white/20">
+                            <div class="glass-card rounded-xl p-3 flex items-center gap-3">
+                                <i data-lucide="droplets" class="w-6 h-6 text-cyan-200"></i>
+                                <div>
+                                    <p class="text-xs text-white/70">Humedad</p>
+                                    <p id="humidity" class="text-base font-semibold">--%</p>
+                                </div>
+                            </div>
+                            <div class="glass-card rounded-xl p-3 flex items-center gap-3">
+                                <i data-lucide="wind" class="w-6 h-6 text-teal-200"></i>
+                                <div>
+                                    <p class="text-xs text-white/70">Viento</p>
+                                    <p id="wind-speed" class="text-base font-semibold">-- km/h</p>
+                                </div>
+                            </div>
+                            <div class="glass-card rounded-xl p-3 flex items-center gap-3">
+                                <i data-lucide="gauge" class="w-6 h-6 text-amber-200"></i>
+                                <div>
+                                    <p class="text-xs text-white/70">Presión</p>
+                                    <p id="pressure" class="text-base font-semibold">-- hPa</p>
+                                </div>
+                            </div>
+                            <div class="glass-card rounded-xl p-3 flex items-center gap-3">
+                                <i data-lucide="compass" class="w-6 h-6 text-indigo-200"></i>
+                                <div>
+                                    <p class="text-xs text-white/70">Dirección</p>
+                                    <p id="wind-dir" class="text-base font-semibold">--</p>
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+
+                    <div class="glass-panel rounded-3xl p-6 text-white flex flex-col justify-between space-y-4">
+                        <h3 class="text-lg font-bold flex items-center gap-2 border-b border-white/20 pb-3">
+                            <i data-lucide="info" class="w-5 h-5"></i>
+                            Detalles del Día
+                        </h3>
+
+                        <div class="space-y-3">
+                            <div class="flex justify-between items-center glass-card p-3 rounded-xl">
+                                <div class="flex items-center gap-2 text-sm">
+                                    <i data-lucide="arrow-up" class="w-4 h-4 text-red-300"></i>
+                                    <span>Temp. Máxima</span>
+                                </div>
+                                <span id="temp-max" class="font-semibold">--°</span>
+                            </div>
+
+                            <div class="flex justify-between items-center glass-card p-3 rounded-xl">
+                                <div class="flex items-center gap-2 text-sm">
+                                    <i data-lucide="arrow-down" class="w-4 h-4 text-blue-300"></i>
+                                    <span>Temp. Mínima</span>
+                                </div>
+                                <span id="temp-min" class="font-semibold">--°</span>
+                            </div>
+
+                            <div class="flex justify-between items-center glass-card p-3 rounded-xl">
+                                <div class="flex items-center gap-2 text-sm">
+                                    <i data-lucide="sun-medium" class="w-4 h-4 text-yellow-300"></i>
+                                    <span>Índice UV (máx)</span>
+                                </div>
+                                <span id="uv-index" class="font-semibold">--</span>
+                            </div>
+                        </div>
+
+                        <div class="glass-card p-4 rounded-xl bg-white/10 text-xs leading-relaxed space-y-1">
+                            <p class="font-semibold text-white/90 flex items-center gap-1.5">
+                                <i data-lucide="sparkles" class="w-4 h-4 text-yellow-300"></i>
+                                Recomendación IUTA:
+                            </p>
+                            <p id="weather-tip" class="text-white/80">Cargando sugerencia para tu jornada académica...</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Pronóstico Hora a Hora con Gráfica Interactiva Chart.js -->
+                <section class="glass-panel rounded-3xl p-6 text-white space-y-4">
+                    <div class="flex justify-between items-center flex-wrap gap-2">
+                        <h3 class="text-xl font-bold flex items-center gap-2">
+                            <i data-lucide="clock" class="w-5 h-5"></i>
+                            Pronóstico Horario y Tendencia (24h)
+                        </h3>
+                    </div>
+                    
+                    <div class="h-44 w-full relative pt-2">
+                        <canvas id="hourly-chart"></canvas>
+                    </div>
+
+                    <div id="hourly-container" class="flex gap-3 overflow-x-auto pb-2 pt-2 no-scrollbar border-t border-white/10"></div>
+                </section>
+
+                <section class="glass-panel rounded-3xl p-6 text-white space-y-4">
+                    <h3 class="text-xl font-bold flex items-center gap-2">
+                        <i data-lucide="calendar" class="w-5 h-5"></i>
+                        Pronóstico para los Próximos 5 Días
+                    </h3>
+
+                    <div id="forecast-container" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3"></div>
+                </section>
+            </div>
+        </main>
+
+        <footer class="p-4 text-center text-white/70 text-xs border-t border-white/10 mt-8">
+            <p>© 2026 GeoClima Pro - Instituto Universitario de Tecnología de Administración Industrial (IUTA)</p>
+            <p class="mt-1 text-white/50">Desarrollado con HTML5, Tailwind CSS, JavaScript & Chart.js</p>
+        </footer>
+    </div>
+
+    <!-- Modal de confirmación para salir -->
+    <div id="exit-modal" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="glass-panel bg-slate-900/90 text-white rounded-3xl max-w-sm w-full p-6 text-center space-y-4 shadow-2xl border border-white/20">
+            <h3 class="text-lg font-bold text-white">¿Salir del sistema?</h3>
+            <p class="text-xs text-white/80">¿Estás seguro de salir del sistema GeoClima Pro - IUTA?</p>
+            <div class="flex gap-3 pt-2">
+                <button id="btn-cancel-exit" class="flex-1 py-2.5 bg-white/10 hover:bg-white/20 rounded-xl text-sm font-semibold transition">Cancelar</button>
+                <button id="btn-confirm-exit" class="flex-1 py-2.5 bg-red-600 hover:bg-red-700 text-white rounded-xl text-sm font-semibold transition">Salir</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const state = {
+            currentCity: 'Maracay',
+            weatherData: null,
+            unit: localStorage.getItem('weather_unit') || 'C'
+        };
+
+        let recentSearches = JSON.parse(localStorage.getItem('recent_cities')) || [];
+        let hourlyChartInstance = null;
+
+        const WMO_CODES = {
+            0: { desc: 'Cielo Despejado', icon: 'sun', type: 'sunny' },
+            1: { desc: 'Principalmente Despejado', icon: 'sun-medium', type: 'sunny' },
+            2: { desc: 'Parcialmente Nublado', icon: 'cloud-sun', type: 'cloudy' },
+            3: { desc: 'Nublado', icon: 'cloud', type: 'cloudy' },
+            45: { desc: 'Niebla', icon: 'cloud-fog', type: 'mist' },
+            48: { desc: 'Niebla con Escarcha', icon: 'cloud-fog', type: 'mist' },
+            51: { desc: 'Llovizna Ligera', icon: 'cloud-drizzle', type: 'rainy' },
+            53: { desc: 'Llovizna Moderada', icon: 'cloud-drizzle', type: 'rainy' },
+            55: { desc: 'Llovizna Densa', icon: 'cloud-rain', type: 'rainy' },
+            61: { desc: 'Lluvia Ligera', icon: 'cloud-rain', type: 'rainy' },
+            63: { desc: 'Lluvia Moderada', icon: 'cloud-rain', type: 'rainy' },
+            65: { desc: 'Lluvia Fuerte', icon: 'cloud-rain-wind', type: 'rainy' },
+            71: { desc: 'Nieve Ligera', icon: 'snowflake', type: 'snowy' },
+            73: { desc: 'Nieve Moderada', icon: 'snowflake', type: 'snowy' },
+            75: { desc: 'Nieve Intensa', icon: 'snowflake', type: 'snowy' },
+            80: { desc: 'Chubascos Leves', icon: 'cloud-rain', type: 'rainy' },
+            81: { desc: 'Chubascos Moderados', icon: 'cloud-rain', type: 'rainy' },
+            82: { desc: 'Chubascos Violentos', icon: 'cloud-lightning', type: 'thunderstorm' },
+            95: { desc: 'Tormenta Eléctrica', icon: 'zap', type: 'thunderstorm' },
+            96: { desc: 'Tormenta con Granizo Leve', icon: 'cloud-lightning', type: 'thunderstorm' },
+            99: { desc: 'Tormenta con Granizo Fuerte', icon: 'cloud-lightning', type: 'thunderstorm' }
+        };
+
+        const TIPS_BY_CONDITION = {
+            sunny: "¡Excelente día en el IUTA! Mantente hidratado y usa protección solar.",
+            cloudy: "Clima fresco en el campus. Ideal para estudiar en las instalaciones o al aire libre.",
+            rainy: "¡Lluvia en la zona! Recuerda llevar sombrilla para proteger tus apuntes y dispositivos.",
+            thunderstorm: "Tormenta eléctrica reportada. Resguardarse en áreas techadas del instituto.",
+            snowy: "Ambiente muy frío. Abrígate bien antes de salir.",
+            mist: "Baja visibilidad por neblina matutina. Conduce con precaución hacia el IUTA."
+        };
+
+        const dom = {
+            menuScreen: document.getElementById('menu-screen'),
+            appScreen: document.getElementById('app-screen'),
+            btnContinue: document.getElementById('btn-continue'),
+            btnExit: document.getElementById('btn-exit'),
+            btnBackMenu: document.getElementById('btn-back-menu'),
+
+            searchForm: document.getElementById('search-form'),
+            cityInput: document.getElementById('city-input'),
+            btnGeo: document.getElementById('btn-geolocation'),
+            btnUnitToggle: document.getElementById('btn-unit-toggle'),
+            unitLabel: document.getElementById('unit-label'),
+            tempUnitSymbol: document.getElementById('temp-unit-symbol'),
+            loader: document.getElementById('loader'),
+            errorBox: document.getElementById('error-box'),
+            errorMessage: document.getElementById('error-message'),
+            weatherContent: document.getElementById('weather-content'),
+            recentSearchContainer: document.getElementById('recent-search-container'),
+            recentChips: document.getElementById('recent-chips'),
+            
+            cityName: document.getElementById('city-name'),
+            countryCode: document.getElementById('country-code'),
+            currentDate: document.getElementById('current-date'),
+            lastUpdatedTime: document.getElementById('last-updated-time'),
+            currentTemp: document.getElementById('current-temp'),
+            weatherIconContainer: document.getElementById('weather-icon-container'),
+            weatherDesc: document.getElementById('weather-description'),
+            feelsLike: document.getElementById('feels-like'),
+            humidity: document.getElementById('humidity'),
+            windSpeed: document.getElementById('wind-speed'),
+            pressure: document.getElementById('pressure'),
+            tempMax: document.getElementById('temp-max'),
+            tempMin: document.getElementById('temp-min'),
+            uvIndex: document.getElementById('uv-index'),
+            windDir: document.getElementById('wind-dir'),
+            weatherTip: document.getElementById('weather-tip'),
+            hourlyContainer: document.getElementById('hourly-container'),
+            forecastContainer: document.getElementById('forecast-container'),
+
+            alertBanner: document.getElementById('alert-banner'),
+            alertIcon: document.getElementById('alert-icon'),
+            alertIconWrapper: document.getElementById('alert-icon-wrapper'),
+            alertTitle: document.getElementById('alert-title'),
+            alertMsg: document.getElementById('alert-msg'),
+            
+            exitModal: document.getElementById('exit-modal'),
+            btnCancelExit: document.getElementById('btn-cancel-exit'),
+            btnConfirmExit: document.getElementById('btn-confirm-exit')
+        };
+
+        window.onload = () => {
+            if (window.lucide) lucide.createIcons();
+            setupMenuListeners();
+            updateUnitUI();
+            initWeatherCanvas();
+            renderRecentSearches();
+        };
+
+        function setupMenuListeners() {
+            dom.btnContinue.addEventListener('click', () => {
+                dom.menuScreen.classList.add('hidden');
+                dom.appScreen.classList.remove('hidden');
+                fetchWeatherData(state.currentCity);
+            });
+
+            dom.btnExit.addEventListener('click', () => {
+                dom.exitModal.classList.remove('hidden');
+            });
+
+            dom.btnCancelExit.addEventListener('click', () => {
+                dom.exitModal.classList.add('hidden');
+            });
+
+            dom.btnConfirmExit.addEventListener('click', () => {
+                dom.exitModal.classList.add('hidden');
+                document.body.innerHTML = `
+                    <div class="iuta-menu-bg min-h-screen flex items-center justify-center text-white text-center p-6">
+                        <div class="glass-panel p-8 rounded-3xl max-w-md w-full space-y-4">
+                            <h1 class="text-2xl font-bold">¡Gracias por usar GeoClima Pro!</h1>
+                            <p class="text-sm text-white/80">Instituto Universitario de Tecnología de Administración Industrial (IUTA).</p>
+                            <p class="text-xs text-white/60">Puedes volver a ingresar recargando el programa.</p>
+                            <button onclick="location.reload()" class="mt-4 px-6 py-2.5 bg-blue-600 hover:bg-blue-700 rounded-xl font-semibold text-sm transition">Volver al Menú</button>
+                        </div>
+                    </div>
+                `;
+            });
+
+            dom.btnBackMenu.addEventListener('click', () => {
+                dom.appScreen.classList.add('hidden');
+                dom.menuScreen.classList.remove('hidden');
+                document.body.className = "iuta-menu-bg min-h-screen text-slate-800 flex flex-col justify-between relative overflow-x-hidden transition-colors duration-700";
+            });
+
+            setupWeatherListeners();
+        }
+
+        function setupWeatherListeners() {
+            dom.searchForm.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const city = dom.cityInput.value.trim();
+                if (city) fetchWeatherData(city);
+            });
+
+            dom.btnGeo.addEventListener('click', getUserLocation);
+
+            dom.btnUnitToggle.addEventListener('click', () => {
+                state.unit = state.unit === 'C' ? 'F' : 'C';
+                localStorage.setItem('weather_unit', state.unit);
+                updateUnitUI();
+                if (state.weatherData) renderWeather(state.weatherData);
+            });
+
+            document.querySelectorAll('.quick-city').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    dom.cityInput.value = btn.textContent;
+                    fetchWeatherData(btn.textContent);
+                });
+            });
+        }
+
+        function updateUnitUI() {
+            dom.unitLabel.textContent = `°${state.unit}`;
+            dom.tempUnitSymbol.textContent = `°${state.unit}`;
+        }
+
+        function convertTemp(celsius) {
+            if (state.unit === 'F') return Math.round((celsius * 9/5) + 32);
+            return Math.round(celsius);
+        }
+
+        function addRecentSearch(cityName) {
+            const formatted = cityName.charAt(0).toUpperCase() + cityName.slice(1).toLowerCase();
+            recentSearches = recentSearches.filter(c => c.toLowerCase() !== formatted.toLowerCase());
+            recentSearches.unshift(formatted);
+            if (recentSearches.length > 4) recentSearches.pop();
+            localStorage.setItem('recent_cities', JSON.stringify(recentSearches));
+            renderRecentSearches();
+        }
+
+        function renderRecentSearches() {
+            if (recentSearches.length === 0) {
+                dom.recentSearchContainer.classList.add('hidden');
+                return;
+            }
+            dom.recentSearchContainer.classList.remove('hidden');
+            dom.recentChips.innerHTML = recentSearches.map(city => `
+                <button onclick="searchFromHistory('${city}')" class="px-2.5 py-1 glass-card rounded-lg hover:bg-white/45 transition">${city}</button>
+            `).join('');
+            if (window.lucide) lucide.createIcons();
+        }
+
+        window.searchFromHistory = function(city) {
+            dom.cityInput.value = city;
+            fetchWeatherData(city);
+        }
+
+        function getUserLocation() {
+            if (navigator.geolocation) {
+                showLoader(true);
+                navigator.geolocation.getCurrentPosition(
+                    position => {
+                        const { latitude, longitude } = position.coords;
+                        fetchWeatherByCoords(latitude, longitude);
+                    },
+                    error => {
+                        showLoader(false);
+                        showError("No se pudo obtener la ubicación geográfica.");
+                    }
+                );
+            } else {
+                showError("Tu navegador no soporta geolocalización.");
+            }
+        }
+
+        async function fetchWeatherData(city) {
+            state.currentCity = city;
+            showLoader(true);
+            hideError();
+
+            try {
+                const geoUrl = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1&language=es&format=json`;
+                const geoRes = await fetch(geoUrl);
+                const geoData = await geoRes.json();
+
+                if (!geoData.results || geoData.results.length === 0) throw new Error("Ciudad no encontrada.");
+
+                const place = geoData.results[0];
+                await fetchFromOpenMeteoWithCoords(place.latitude, place.longitude, place.name, place.country_code);
+                addRecentSearch(city);
+            } catch (err) {
+                showError(`No se pudieron obtener datos para "${city}".`);
+            } finally {
+                showLoader(false);
+            }
+        }
+
+        async function fetchWeatherByCoords(lat, lon) {
+            showLoader(true);
+            hideError();
+
+            try {
+                const geoUrl = `https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lon}&format=json`;
+                const geoRes = await fetch(geoUrl);
+                const geoData = await geoRes.json();
+                const cityName = geoData.address.city || geoData.address.town || geoData.address.village || "Ubicación Actual";
+
+                await fetchFromOpenMeteoWithCoords(lat, lon, cityName, geoData.address.country_code?.toUpperCase() || '');
+            } catch (err) {
+                showError("Error al consultar el clima de tu posición actual.");
+            } finally {
+                showLoader(false);
+            }
+        }
+
+        async function fetchFromOpenMeteoWithCoords(lat, lon, cityName, countryCode) {
+            const weatherUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,surface_pressure,wind_speed_10m,wind_direction_10m&hourly=temperature_2m,weather_code,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min,uv_index_max&timezone=auto`;
+            
+            const res = await fetch(weatherUrl);
+            if (!res.ok) throw new Error("Error obteniendo datos.");
+            const data = await res.json();
+
+            const current = data.current;
+            const wmoInfo = WMO_CODES[current.weather_code] || { desc: 'Desconocido', icon: 'sun', type: 'sunny' };
+
+            const currentHourIndex = new Date().getHours();
+            const hourlyList = [];
+            for (let i = currentHourIndex; i < currentHourIndex + 24; i++) {
+                if (data.hourly.time[i]) {
+                    const timeStr = data.hourly.time[i].split('T')[1];
+                    const code = data.hourly.weather_code[i];
+                    const info = WMO_CODES[code] || { desc: 'Despejado', icon: 'sun' };
+                    hourlyList.push({
+                        time: timeStr,
+                        temp: data.hourly.temperature_2m[i],
+                        icon: info.icon
+                    });
+                }
+            }
+
+            const now = new Date();
+            const timeFormatted = `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}`;
+
+            const parsedData = {
+                city: cityName,
+                country: countryCode,
+                updatedAt: timeFormatted,
+                temp: current.temperature_2m,
+                feelsLike: current.apparent_temperature,
+                humidity: current.relative_humidity_2m,
+                windSpeed: Math.round(current.wind_speed_10m),
+                windDir: getWindDirection(current.wind_direction_10m),
+                pressure: Math.round(current.surface_pressure),
+                conditionType: wmoInfo.type,
+                description: wmoInfo.desc,
+                icon: wmoInfo.icon,
+                tempMax: data.daily.temperature_2m_max[0],
+                tempMin: data.daily.temperature_2m_min[0],
+                uvIndex: data.daily.uv_index_max[0] ? Math.round(data.daily.uv_index_max[0]) : 5,
+                isDay: current.is_day === 1,
+                hourly: hourlyList,
+                forecast: data.daily.time.slice(1, 6).map((dateStr, idx) => {
+                    const code = data.daily.weather_code[idx + 1];
+                    const info = WMO_CODES[code] || { desc: 'Despejado', icon: 'sun' };
+                    return {
+                        date: formatDate(dateStr),
+                        maxTemp: data.daily.temperature_2m_max[idx + 1],
+                        minTemp: data.daily.temperature_2m_min[idx + 1],
+                        icon: info.icon,
+                        desc: info.desc
+                    };
+                })
+            };
+
+            renderWeather(parsedData);
+        }
+
+        function renderWeather(data) {
+            state.weatherData = data;
+
+            dom.cityName.textContent = data.city;
+            dom.countryCode.textContent = data.country || 'N/A';
+            dom.currentDate.textContent = getFormattedCurrentDate();
+            dom.lastUpdatedTime.textContent = `Actualizado: ${data.updatedAt}`;
+            
+            dom.currentTemp.textContent = convertTemp(data.temp);
+            dom.weatherDesc.textContent = data.description;
+            dom.feelsLike.textContent = `Sensación térmica: ${convertTemp(data.feelsLike)}°${state.unit}`;
+            
+            dom.humidity.textContent = `${data.humidity}%`;
+            dom.windSpeed.textContent = `${data.windSpeed} km/h`;
+            dom.pressure.textContent = `${data.pressure} hPa`;
+            
+            dom.tempMax.textContent = `${convertTemp(data.tempMax)}°${state.unit}`;
+            dom.tempMin.textContent = `${convertTemp(data.tempMin)}°${state.unit}`;
+            dom.uvIndex.textContent = data.uvIndex;
+            dom.windDir.textContent = data.windDir;
+
+            dom.weatherTip.textContent = TIPS_BY_CONDITION[data.conditionType] || TIPS_BY_CONDITION.sunny;
+            dom.weatherIconContainer.innerHTML = `<i data-lucide="${data.icon}" class="w-16 h-16 text-amber-300 drop-shadow-md"></i>`;
+
+            // Alertas meteorológicas contextuales
+            checkAndRenderAlerts(data);
+
+            // Renderizado de lista de tarjetas por hora
+            dom.hourlyContainer.innerHTML = data.hourly.map(h => `
+                <div class="glass-card rounded-2xl p-3 text-center flex-shrink-0 w-24 flex flex-col items-center justify-between">
+                    <p class="text-xs font-medium text-white/80">${h.time}</p>
+                    <div class="my-2 text-amber-300">
+                        <i data-lucide="${h.icon}" class="w-7 h-7 mx-auto"></i>
+                    </div>
+                    <p class="text-sm font-bold text-white">${convertTemp(h.temp)}°${state.unit}</p>
+                </div>
+            `).join('');
+
+            // Renderizado de pronóstico 5 días
+            dom.forecastContainer.innerHTML = data.forecast.map(day => `
+                <div class="glass-card rounded-2xl p-3.5 text-center flex flex-col items-center justify-between hover:scale-105 transition duration-200">
+                    <p class="text-xs font-semibold text-white/90">${day.date}</p>
+                    <div class="my-2 text-amber-300">
+                        <i data-lucide="${day.icon}" class="w-8 h-8 mx-auto"></i>
+                    </div>
+                    <p class="text-xs capitalize text-white/80 line-clamp-1 mb-1">${day.desc}</p>
+                    <div class="text-xs font-semibold">
+                        <span class="text-white">${convertTemp(day.maxTemp)}°</span> / <span class="text-white/60">${convertTemp(day.minTemp)}°</span>
+                    </div>
+                </div>
+            `).join('');
+
+            renderHourlyChart(data.hourly);
+
+            if (window.lucide) lucide.createIcons();
+            applyDynamicTheme(data.conditionType, data.isDay);
+        }
+
+        function checkAndRenderAlerts(data) {
+            let alertType = null;
+            let title = "";
+            let msg = "";
+
+            if (data.conditionType === 'thunderstorm') {
+                alertType = 'danger';
+                title = 'Alerta de Tormenta Eléctrica';
+                msg = 'Se registran descargas en la zona. Evite traslados al aire libre y resguarde sus equipos.';
+            } else if (data.conditionType === 'rainy') {
+                alertType = 'info';
+                title = 'Aviso de Precipitaciones';
+                msg = 'Lluvias activas o probables. Prevea tiempo adicional para su desplazamiento al campus.';
+            } else if (data.uvIndex >= 8) {
+                alertType = 'warning';
+                title = 'Radiación UV Extrema (Nivel ' + data.uvIndex + ')';
+                msg = 'Índice de radiación solar muy alto. Utilice protector solar y busque sombra durante el mediodía.';
+            } else if (data.windSpeed > 35) {
+                alertType = 'warning';
+                title = 'Vientos Fuertes (' + data.windSpeed + ' km/h)';
+                msg = 'Ráfagas moderadas-fuertes detectadas. Asegure objetos expuestos en instalaciones.';
+            }
+
+            if (alertType) {
+                dom.alertBanner.classList.remove('hidden');
+                dom.alertTitle.textContent = title;
+                dom.alertMsg.textContent = msg;
+
+                if (alertType === 'danger') {
+                    dom.alertBanner.className = "glass-panel rounded-2xl p-4 border-l-4 border-red-500 bg-red-950/40 text-white flex items-center gap-3 shadow-md";
+                    dom.alertIcon.setAttribute('data-lucide', 'zap');
+                } else if (alertType === 'warning') {
+                    dom.alertBanner.className = "glass-panel rounded-2xl p-4 border-l-4 border-amber-400 bg-amber-950/40 text-white flex items-center gap-3 shadow-md";
+                    dom.alertIcon.setAttribute('data-lucide', 'alert-triangle');
+                } else {
+                    dom.alertBanner.className = "glass-panel rounded-2xl p-4 border-l-4 border-sky-400 bg-sky-950/40 text-white flex items-center gap-3 shadow-md";
+                    dom.alertIcon.setAttribute('data-lucide', 'cloud-rain');
+                }
+            } else {
+                dom.alertBanner.classList.add('hidden');
+            }
+        }
+
+        function renderHourlyChart(hourlyData) {
+            const ctxChart = document.getElementById('hourly-chart').getContext('2d');
+            
+            const labels = hourlyData.map(h => h.time);
+            const temperatures = hourlyData.map(h => convertTemp(h.temp));
+
+            if (hourlyChartInstance) {
+                hourlyChartInstance.destroy();
+            }
+
+            hourlyChartInstance = new Chart(ctxChart, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: `Temperatura (°${state.unit})`,
+                        data: temperatures,
+                        borderColor: 'rgba(253, 224, 71, 0.9)',
+                        backgroundColor: 'rgba(253, 224, 71, 0.15)',
+                        fill: true,
+                        tension: 0.4,
+                        borderWidth: 2.5,
+                        pointBackgroundColor: '#ffffff',
+                        pointRadius: 3,
+                        pointHoverRadius: 6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return ` Temp: ${context.parsed.y}°${state.unit}`;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: { display: false },
+                            ticks: { color: 'rgba(255, 255, 255, 0.7)', font: { size: 10 } }
+                        },
+                        y: {
+                            grid: { color: 'rgba(255, 255, 255, 0.1)' },
+                            ticks: { color: 'rgba(255, 255, 255, 0.7)', font: { size: 10 } }
+                        }
+                    }
+                }
+            });
+        }
+
+        function applyDynamicTheme(condition, isDay) {
+            const body = document.body;
+            body.className = "min-h-screen text-slate-800 flex flex-col justify-between relative overflow-x-hidden transition-colors duration-700 ";
+
+            if (!isDay && condition === 'sunny') {
+                body.classList.add('weather-bg-clear-night');
+                setCanvasEffect('stars');
+                return;
+            }
+
+            switch (condition) {
+                case 'sunny':
+                    body.classList.add('weather-bg-sunny');
+                    setCanvasEffect('none');
+                    break;
+                case 'cloudy':
+                    body.classList.add('weather-bg-cloudy');
+                    setCanvasEffect('none');
+                    break;
+                case 'rainy':
+                    body.classList.add('weather-bg-rainy');
+                    setCanvasEffect('rain');
+                    break;
+                case 'thunderstorm':
+                    body.classList.add('weather-bg-thunderstorm');
+                    setCanvasEffect('thunder');
+                    break;
+                case 'snowy':
+                    body.classList.add('weather-bg-snowy');
+                    setCanvasEffect('snow');
+                    break;
+                case 'mist':
+                    body.classList.add('weather-bg-mist');
+                    setCanvasEffect('none');
+                    break;
+                default:
+                    body.classList.add('weather-bg-sunny');
+                    setCanvasEffect('none');
+            }
+        }
+
+        let canvas, ctx;
+        let particles = [];
+        let activeEffect = 'none';
+
+        function initWeatherCanvas() {
+            canvas = document.getElementById('weather-canvas');
+            ctx = canvas.getContext('2d');
+            resizeCanvas();
+            window.addEventListener('resize', resizeCanvas);
+            animateCanvas();
+        }
+
+        function resizeCanvas() {
+            if (!canvas) return;
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            createParticles();
+        }
+
+        function setCanvasEffect(effect) {
+            activeEffect = effect;
+            createParticles();
+        }
+
+        function createParticles() {
+            particles = [];
+            const width = canvas.width;
+            const height = canvas.height;
+
+            if (activeEffect === 'rain' || activeEffect === 'thunder') {
+                const count = activeEffect === 'thunder' ? 180 : 120;
+                for (let i = 0; i < count; i++) {
+                    particles.push({
+                        x: Math.random() * width,
+                        y: Math.random() * height,
+                        length: Math.random() * 20 + 10,
+                        speed: Math.random() * 10 + 12,
+                        opacity: Math.random() * 0.4 + 0.3
+                    });
+                }
+            } else if (activeEffect === 'snow') {
+                for (let i = 0; i < 90; i++) {
+                    particles.push({
+                        x: Math.random() * width,
+                        y: Math.random() * height,
+                        radius: Math.random() * 3 + 1,
+                        speedY: Math.random() * 1.5 + 0.5,
+                        speedX: Math.random() * 1 - 0.5,
+                        opacity: Math.random() * 0.7 + 0.3
+                    });
+                }
+            } else if (activeEffect === 'stars') {
+                for (let i = 0; i < 100; i++) {
+                    particles.push({
+                        x: Math.random() * width,
+                        y: Math.random() * height,
+                        radius: Math.random() * 1.5 + 0.5,
+                        alpha: Math.random(),
+                        speed: Math.random() * 0.02 + 0.005
+                    });
+                }
+            }
+        }
+
+        function animateCanvas() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            if (activeEffect === 'rain' || activeEffect === 'thunder') {
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.6)';
+                ctx.lineWidth = 1.5;
+                ctx.beginPath();
+                particles.forEach(p => {
+                    ctx.moveTo(p.x, p.y);
+                    ctx.lineTo(p.x - p.length * 0.1, p.y + p.length);
+                    p.y += p.speed;
+                    p.x -= p.speed * 0.1;
+                    if (p.y > canvas.height) {
+                        p.y = -p.length;
+                        p.x = Math.random() * canvas.width;
+                    }
+                });
+                ctx.stroke();
+
+                if (activeEffect === 'thunder' && Math.random() < 0.01) {
+                    const flash = document.getElementById('flash-overlay');
+                    flash.style.backgroundColor = 'rgba(255, 255, 255, 0.4)';
+                    setTimeout(() => flash.style.backgroundColor = 'transparent', 120);
+                }
+            } else if (activeEffect === 'snow') {
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+                particles.forEach(p => {
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+                    ctx.fill();
+                    p.y += p.speedY;
+                    p.x += p.speedX;
+                    if (p.y > canvas.height) {
+                        p.y = -5;
+                        p.x = Math.random() * canvas.width;
+                    }
+                });
+            } else if (activeEffect === 'stars') {
+                particles.forEach(p => {
+                    p.alpha += p.speed;
+                    if (p.alpha > 1 || p.alpha < 0) p.speed = -p.speed;
+                    ctx.fillStyle = `rgba(255, 255, 255, ${Math.abs(p.alpha)})`;
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+                    ctx.fill();
+                });
+            }
+
+            requestAnimationFrame(animateCanvas);
+        }
+
+        function showLoader(visible) {
+            dom.loader.classList.toggle('hidden', !visible);
+            if (visible) dom.weatherContent.classList.add('hidden');
+        }
+
+        function showError(msg) {
+            dom.errorMessage.textContent = msg;
+            dom.errorBox.classList.remove('hidden');
+        }
+
+        function hideError() {
+            dom.errorBox.classList.add('hidden');
+            dom.weatherContent.classList.remove('hidden');
+        }
+
+        function getFormattedCurrentDate() {
+            const now = new Date();
+            const options = { weekday: 'long', day: 'numeric', month: 'long' };
+            const formatted = now.toLocaleDateString('es-ES', options);
+            return formatted.charAt(0).toUpperCase() + formatted.slice(1);
+        }
+
+        function formatDate(dateStr) {
+            const date = new Date(dateStr);
+            const days = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+            return `${days[date.getDay()]} ${date.getDate()}`;
+        }
+
+        function getWindDirection(deg) {
+            const directions = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'];
+            return directions[Math.round(deg / 45) % 8];
+        }
+    </script>
+</body>
+</html>
